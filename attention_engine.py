@@ -1,4 +1,4 @@
-"""CPU-friendly classroom attention monitoring engine using MediaPipe Face Mesh.
+"""classroom attention monitoring engine using MediaPipe Face Mesh.
 
 All video frames are processed strictly in memory. No images, video clips,
 facial embeddings, or personally identifiable information are ever stored.
@@ -22,7 +22,7 @@ import mediapipe as mp
 import numpy as np
 import pandas as pd
 
-# Frame and performance configuration (CPU-only, ~10-15 FPS target)
+# Frame and performance configuration 
 FRAME_WIDTH = 640
 FRAME_HEIGHT = 480
 TARGET_FPS = 12
