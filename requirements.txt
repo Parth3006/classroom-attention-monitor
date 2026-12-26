@@ -1,0 +1,6 @@
+Flask==3.0.3
+opencv-python==4.13.0.92
+mediapipe==0.10.11
+numpy==1.26.4
+pandas==2.3.3
+protobuf>=3.11,<4

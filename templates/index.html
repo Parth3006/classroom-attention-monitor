@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Based Classroom Attention Monitoring System</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182133;
+      --border: #243047;
+      --text: #eef2f7;
+      --muted: #93a2b8;
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --yellow: #facc15;
+      --yellow-soft: rgba(250, 204, 21, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top left, #111c30 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 22px 28px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-group h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .title-group p {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .pill.live {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+      background: var(--green-soft);
+    }
+
+    .pill.offline {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      background: var(--red-soft);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .pill.live .dot {
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+
+    /* Main Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.18fr) minmax(340px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: rgba(18, 24, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #dbe4f0;
+    }
+
+    /* Video panel */
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .swatch.green { background: var(--green); }
+    .swatch.red { background: var(--red); }
+    .swatch.yellow { background: var(--yellow); }
+
+    /* Right panel stack */
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: all 0.25s ease;
+    }
+
+    .alert-banner.ok {
+      border-color: rgba(34, 197, 94, 0.28);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .alert-banner.active {
+      border-color: rgba(239, 68, 68, 0.65);
+      background: var(--red-soft);
+      animation: alertGlow 1.6s ease-in-out infinite;
+    }
+
+    @keyframes alertGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.25); }
+      50% { box-shadow: 0 0 18px 2px rgba(239, 68, 68, 0.35); }
+    }
+
+    .alert-text strong {
+      display: block;
+      font-size: 0.88rem;
+      letter-spacing: 0.01em;
+    }
+
+    .alert-banner.ok .alert-text strong { color: #86efac; }
+    .alert-banner.active .alert-text strong { color: #fca5a5; }
+
+    .alert-text span {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .alert-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .alert-banner.ok .alert-badge {
+      color: #86efac;
+      background: var(--green-soft);
+    }
+
+    .alert-banner.active .alert-badge {
+      color: #fff;
+      background: var(--red);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 15px;
+    }
+
+    .kpi-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-size: 1.95rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #253046;
+      overflow: hidden;
+      margin-top: 9px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--green);
+      transition: width 0.35s ease, background-color 0.35s ease;
+    }
+
+    /* Chart */
+    .chart-box {
+      position: relative;
+      height: 235px;
+      width: 100%;
+    }
+
+    /* Action Row */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .btn-export {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #ffffff;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-export:hover {
+      opacity: 0.94;
+      transform: translateY(-1px);
+    }
+
+    .btn-export:active {
+      transform: translateY(0);
+    }
+
+    .last-updated {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    footer {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(36, 48, 71, 0.7);
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>AI-Based Classroom Attention Monitoring System</h1>
+        <p>CPU-only real-time engagement analytics via head pose, EAR drowsiness, and iris gaze</p>
+      </div>
+      <div class="header-meta">
+        <span class="pill" title="Frames are analyzed in RAM and discarded immediately">
+          Privacy: In-Memory Only
+        </span>
+        <span id="connPill" class="pill live">
+          <span class="dot"></span>
+          <span id="connText">Connecting...</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Left: Live Video Feed -->
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">Live Classroom Feed (640 &times; 480)</span>
+          <span class="pill">Up to 5 Faces &middot; 30-Frame Smoothing</span>
+        </div>
+        <div class="video-wrap">
+          <img id="videoFeed" src="/video_feed" alt="Live processed classroom video stream" />
+        </div>
+        <div class="legend">
+          <div class="legend-items">
+            <span class="legend-item"><span class="swatch green"></span>Attentive (&ge; 60%)</span>
+            <span class="legend-item"><span class="swatch red"></span>Distracted (&lt; 60%)</span>
+            <span class="legend-item"><span class="swatch yellow"></span>Drowsy (EAR &lt; 0.22 for 1.5s)</span>
+          </div>
+          <span>Anonymous IDs (S1&ndash;S5)</span>
+        </div>
+      </section>
+
+      <!-- Right: KPIs, Alert, Chart, Export -->
+      <section class="right-stack">
+        <!-- Active Alert Banner -->
+        <div id="alertBanner" class="alert-banner ok" role="status" aria-live="polite">
+          <div class="alert-text">
+            <strong id="alertTitle">Attention Level Normal</strong>
+            <span id="alertDesc">Alerts trigger if class attention stays below 50% for 10+ seconds.</span>
+          </div>
+          <span id="alertBadge" class="alert-badge">OK</span>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Class Attention %</div>
+            <div id="kpiAttention" class="kpi-value">0.0%</div>
+            <div class="progress-track">
+              <div id="attentionBar" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="kpi">
+            <div class="kpi-label">Students Detected</div>
+            <div id="kpiTotal" class="kpi-value">0</div>
+            <div id="kpiBreakdown" class="kpi-sub">Attentive: 0 &middot; Distracted: 0</div>
+          </div>
+
+          <div class="kpi">
+            <div class="kpi-label">Drowsy Count</div>
+            <div id="kpiDrowsy" class="kpi-value">0</div>
+            <div class="kpi-sub">Subset flagged for sustained low EAR</div>
+          </div>
+
+          <div class="kpi">
+            <div class="kpi-label">Alert State</div>
+            <div id="kpiAlert" class="kpi-value" style="font-size: 1.45rem; color: var(--green);">Clear</div>
+            <div class="kpi-sub">Threshold: &lt; 50% for 10s</div>
+          </div>
+        </div>
+
+        <!-- Live Chart -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Attention % Over Time (Last 60 Seconds)</span>
+            <span style="font-size: 0.76rem; color: var(--muted);">Dashed line = 50% alert threshold</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="attentionChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Export Controls -->
+        <div class="card actions">
+          <div>
+            <button id="exportBtn" class="btn-export" type="button">
+              &#8681; Export Session Report (CSV)
+            </button>
+          </div>
+          <div class="last-updated">
+            Last updated: <span id="lastTimestamp">&mdash;</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>No video, images, or biometric identities are saved. Session CSV logs contain aggregate metrics only.</span>
+      <span>Polling interval: 1s</span>
+    </footer>
+  </div>
+
+  <script>
+    const MAX_POINTS = 60;
+    const labels = [];
+    const attentionData = [];
+    const thresholdData = [];
+
+    const ctx = document.getElementById("attentionChart").getContext("2d");
+    const gradient = ctx.createLinearGradient(0, 0, 0, 230);
+    gradient.addColorStop(0, "rgba(56, 189, 248, 0.32)");
+    gradient.addColorStop(1, "rgba(56, 189, 248, 0.02)");
+
+    const chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Class Attention %",
+            data: attentionData,
+            borderColor: "#38bdf8",
+            backgroundColor: gradient,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.28,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+          },
+          {
+            label: "Alert Threshold (50%)",
+            data: thresholdData,
+            borderColor: "rgba(239, 68, 68, 0.7)",
+            borderWidth: 1.5,
+            borderDash: [6, 5],
+            fill: false,
+            pointRadius: 0,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 250 },
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: {
+            display: true,
+            labels: {
+              color: "#93a2b8",
+              boxWidth: 12,
+              font: { size: 11 },
+            },
+          },
+          tooltip: {
+            backgroundColor: "#0f172a",
+            borderColor: "#334155",
+            borderWidth: 1,
+            titleColor: "#e2e8f0",
+            bodyColor: "#cbd5e1",
+          },
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: "#8091aa",
+              maxTicksLimit: 8,
+              font: { size: 10 },
+            },
+            grid: { color: "rgba(36, 48, 71, 0.45)" },
+          },
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              color: "#8091aa",
+              stepSize: 25,
+              callback: (v) => v + "%",
+              font: { size: 10 },
+            },
+            grid: { color: "rgba(36, 48, 71, 0.45)" },
+          },
+        },
+      },
+    });
+
+    const els = {
+      connPill: document.getElementById("connPill"),
+      connText: document.getElementById("connText"),
+      alertBanner: document.getElementById("alertBanner"),
+      alertTitle: document.getElementById("alertTitle"),
+      alertDesc: document.getElementById("alertDesc"),
+      alertBadge: document.getElementById("alertBadge"),
+      kpiAttention: document.getElementById("kpiAttention"),
+      attentionBar: document.getElementById("attentionBar"),
+      kpiTotal: document.getElementById("kpiTotal"),
+      kpiBreakdown: document.getElementById("kpiBreakdown"),
+      kpiDrowsy: document.getElementById("kpiDrowsy"),
+      kpiAlert: document.getElementById("kpiAlert"),
+      lastTimestamp: document.getElementById("lastTimestamp"),
+      exportBtn: document.getElementById("exportBtn"),
+    };
+
+    function formatShortTime(ts) {
+      if (!ts) return "";
+      const parts = ts.split(" ");
+      return parts.length > 1 ? parts[1] : ts;
+    }
+
+    function updateDashboard(data) {
+      const pct = Number(data.attention_pct ?? 0);
+      const total = Number(data.total_students ?? 0);
+      const attentive = Number(data.attentive_count ?? 0);
+      const distracted = Number(data.distracted_count ?? 0);
+      const drowsy = Number(data.drowsy_count ?? 0);
+      const isAlert = Boolean(data.alert);
+      const ts = data.timestamp || "";
+
+      els.connPill.className = "pill live";
+      els.connText.textContent = "Live";
+
+      // KPI: Attention %
+      els.kpiAttention.textContent = pct.toFixed(1) + "%";
+      els.attentionBar.style.width = Math.max(0, Math.min(100, pct)) + "%";
+      if (total === 0) {
+        els.kpiAttention.style.color = "#93a2b8";
+        els.attentionBar.style.backgroundColor = "#475569";
+      } else if (pct >= 60) {
+        els.kpiAttention.style.color = "#22c55e";
+        els.attentionBar.style.backgroundColor = "#22c55e";
+      } else if (pct >= 50) {
+        els.kpiAttention.style.color = "#facc15";
+        els.attentionBar.style.backgroundColor = "#facc15";
+      } else {
+        els.kpiAttention.style.color = "#ef4444";
+        els.attentionBar.style.backgroundColor = "#ef4444";
+      }
+
+      // KPI: Students & Drowsy
+      els.kpiTotal.textContent = total;
+      els.kpiBreakdown.textContent = `Attentive: ${attentive} \u00B7 Distracted: ${distracted}`;
+      els.kpiDrowsy.textContent = drowsy;
+      els.kpiDrowsy.style.color = drowsy > 0 ? "#facc15" : "#eef2f7";
+
+      // Alert Banner & Card
+      if (isAlert) {
+        els.alertBanner.className = "alert-banner active";
+        els.alertTitle.textContent = "Active Low-Attention Alert";
+        els.alertDesc.textContent = `Class attention (${pct.toFixed(1)}%) has remained below 50% for 10+ seconds.`;
+        els.alertBadge.textContent = "ALERT";
+        els.kpiAlert.textContent = "Active";
+        els.kpiAlert.style.color = "#ef4444";
+      } else {
+        els.alertBanner.className = "alert-banner ok";
+        els.alertTitle.textContent = total === 0 ? "Waiting for Students" : "Attention Level Normal";
+        els.alertDesc.textContent = "Alerts trigger if class attention stays below 50% for 10+ seconds.";
+        els.alertBadge.textContent = "OK";
+        els.kpiAlert.textContent = "Clear";
+        els.kpiAlert.style.color = "#22c55e";
+      }
+
+      els.lastTimestamp.textContent = ts || "\u2014";
+
+      // Update Chart.js rolling window
+      labels.push(formatShortTime(ts));
+      attentionData.push(pct);
+      thresholdData.push(50);
+
+      if (labels.length > MAX_POINTS) {
+        labels.shift();
+        attentionData.shift();
+        thresholdData.shift();
+      }
+      chart.update();
+    }
+
+    async function pollStats() {
+      try {
+        const res = await fetch("/stats", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        updateDashboard(data);
+      } catch (err) {
+        els.connPill.className = "pill offline";
+        els.connText.textContent = "Reconnecting...";
+      }
+    }
+
+    els.exportBtn.addEventListener("click", () => {
+      window.location.href = "/export_report";
+    });
+
+    pollStats();
+    setInterval(pollStats, 1000);
+  </script>
+</body>
+</html>
