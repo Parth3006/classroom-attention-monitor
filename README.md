@@ -1,6 +1,6 @@
 # AI-Based Classroom Attention Monitoring System
 
-A lightweight, **CPU-only** web application built with Flask, OpenCV, MediaPipe Face Mesh, NumPy, Pandas, and Chart.js to monitor aggregate classroom attention in real time at ~10–15 FPS on standard laptops and desktops (no dedicated GPU required).
+A lightweight web application built with Flask, OpenCV, MediaPipe Face Mesh, NumPy, Pandas, and Chart.js to monitor aggregate classroom attention in real time .
 
 ## Project Structure
 
